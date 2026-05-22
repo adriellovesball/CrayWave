@@ -1,0 +1,6 @@
+{
+  "name": "CrayWave",
+  "description": "A high-performance, dark-themed web music player featuring real-time audio visualization, dynamic playlist management, and persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
