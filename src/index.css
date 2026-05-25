@@ -6,25 +6,27 @@
 }
 
 :root {
-  --bg-primary: #09090b;
-  --bg-secondary: #18181b;
-  --bg-tertiary: #27272a;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #52525b;
-  --border-color: #27272a;
-  --accent: #f43f5e;
+  --bg-primary: #000000;
+  --bg-secondary: #121212;
+  --bg-tertiary: #1f1f1f;
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+  --text-tertiary: #727272;
+  --border-color: #242424;
+  --accent: #1db954;
+  --accent-hover: #1ed760;
 }
 
 .light {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f4f4f5;
-  --bg-tertiary: #e4e4e7;
-  --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-tertiary: #a1a1aa;
-  --border-color: #e4e4e7;
-  --accent: #e11d48;
+  --bg-primary: #f6f6f6;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #efefef;
+  --text-primary: #121212;
+  --text-secondary: #535353;
+  --text-tertiary: #7c7c7c;
+  --border-color: #e2e2e2;
+  --accent: #1db954;
+  --accent-hover: #1ed760;
 }
 
 @layer base {
@@ -39,13 +41,17 @@
 
 @layer utilities {
   .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
+    width: 8px;
+    height: 8px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: var(--border-color);
-    @apply rounded-full hover:opacity-80 transition-opacity;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.2);
   }
 }

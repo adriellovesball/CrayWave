@@ -3,7 +3,7 @@ import { PlayerState, PlaybackStatus, RepeatMode, Track } from '../types';
 import { PLAYLIST } from '../data/tracks';
 import YouTubePlayer from 'youtube-player';
 
-export type ViewType = 'playing' | 'artist';
+export type ViewType = 'home' | 'search' | 'playing' | 'artist';
 export type ThemeType = 'dark' | 'light';
 export type SortType = 'title' | 'artist' | 'album' | 'rating' | 'none';
 
@@ -42,6 +42,9 @@ interface AudioContextValue {
   reorderPlaylist: (newPlaylist: Track[]) => void;
   audioRef: React.RefObject<HTMLAudioElement | null>;
   analyzerRef: React.RefObject<AnalyserNode | null>;
+  youtubeApiKey: string;
+  setYoutubeApiKey: (key: string) => void;
+  playTrackNow: (track: Track) => void;
 }
 
 const AudioContext = createContext<AudioContextValue | undefined>(undefined);
@@ -105,7 +108,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     alert('Library refreshed!');
   };
 
-  const [view, setViewInternal] = useState<ViewType>('playing');
+  const [view, setViewInternal] = useState<ViewType>('home');
   const [theme, setTheme] = useState<ThemeType>(() => {
     return (localStorage.getItem('sonicstream_theme') as ThemeType) || 'dark';
   });
@@ -113,6 +116,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [sortBy, setSortBy] = useState<SortType>('none');
   const [selectedArtistName, setSelectedArtistName] = useState<string | null>(null);
   const [showLyrics, setShowLyrics] = useState(false);
+
+  const [youtubeApiKey, setYoutubeApiKeyState] = useState<string>(() => {
+    return localStorage.getItem('craywave_yt_api_key') || (import.meta as any).env?.VITE_YOUTUBE_API_KEY || '';
+  });
+
+  const setYoutubeApiKey = (key: string) => {
+    setYoutubeApiKeyState(key);
+    localStorage.setItem('craywave_yt_api_key', key);
+  };
 
   useEffect(() => {
     localStorage.setItem('sonicstream_theme', theme);
@@ -404,6 +416,28 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPlaylist(prev => [...prev, ...newTracks]);
   };
 
+  const playTrackNow = (track: Track) => {
+    // Check if track is already in the playlist
+    const existingIndex = playlist.findIndex(t => t.id === track.id || (t.youtubeId && t.youtubeId === track.youtubeId));
+    if (existingIndex !== -1) {
+      setTrack(existingIndex);
+      setState(prev => ({ ...prev, status: 'playing' }));
+      setTimeout(() => {
+        play();
+      }, 50);
+    } else {
+      const nextIndex = playlist.length ? state.currentTrackIndex + 1 : 0;
+      const newPlaylist = [...playlist];
+      newPlaylist.splice(nextIndex, 0, track);
+      setPlaylist(newPlaylist);
+      setTrack(nextIndex);
+      setState(prev => ({ ...prev, status: 'playing' }));
+      setTimeout(() => {
+        play();
+      }, 50);
+    }
+  };
+
   const updateTrackRating = (id: string, rating: number) => {
     setPlaylist(prev => prev.map(track => 
       track.id === id ? { ...track, rating } : track
@@ -457,7 +491,10 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     updateTrackRating,
     reorderPlaylist,
     audioRef,
-    analyzerRef
+    analyzerRef,
+    youtubeApiKey,
+    setYoutubeApiKey,
+    playTrackNow
   };
 
   return (
