@@ -66,9 +66,23 @@ export const HomeView: React.FC = () => {
   const quickTracks = PLAYLIST.slice(0, 6);
 
   return (
-    <div className="home-container">
+    <div 
+      className="flex-1 h-full overflow-y-auto custom-scrollbar p-6 md:p-8 relative transition-colors duration-300"
+      style={{ 
+        backgroundColor: 'var(--bg-secondary)', 
+        backgroundImage: 'linear-gradient(to bottom, rgba(29, 185, 84, 0.06), transparent 350px)' 
+      }}
+    >
       {/* Greetings */}
-      <h1 className="greeting">{getGreeting()}</h1>
+      <div className="mb-8 animate-in fade-in slide-in-from-top-4 duration-500">
+        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
+          <span>{getGreeting()}</span>
+          <span className="animate-bounce origin-bottom inline-block">👋</span>
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)] mt-1.5 font-medium">
+          Welcome back to CrayWave. Let's find some good music for you.
+        </p>
+      </div>
 
       {/* Quick Access Grid */}
       <div className="quick-grid">

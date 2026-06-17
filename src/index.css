@@ -6,13 +6,13 @@
 }
 
 :root {
-  --bg-primary: #f6f6f6;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #efefef;
-  --text-primary: #121212;
-  --text-secondary: #535353;
-  --text-tertiary: #7c7c7c;
-  --border-color: #e2e2e2;
+  --bg-primary: #000000;
+  --bg-secondary: #121212;
+  --bg-tertiary: #1f1f1f;
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+  --text-tertiary: #727272;
+  --border-color: #242424;
   --accent: #1db954;
   --accent-hover: #1ed760;
 }
@@ -32,8 +32,8 @@
 @layer base {
   body {
     @apply transition-colors duration-300;
-    background-color: #f6f6f6 !important;
-    color: #121212 !important;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

@@ -27,17 +27,17 @@ export const Header: React.FC = () => {
       {/* Left: Navigation Arrows & Search Input */}
       <div className="flex items-center gap-6 flex-1 max-w-xl">
         {/* Nav Arrows */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button 
             onClick={() => setView('home')}
-            className="w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-colors"
+            className="w-9 h-9 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] hover:scale-105 active:scale-95 transition-all duration-200 shadow-sm cursor-pointer"
             title="Go to Home"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button 
             onClick={() => setView('playing')}
-            className="w-8 h-8 rounded-full bg-black/40 flex items-center justify-center text-white hover:bg-black/60 transition-colors"
+            className="w-9 h-9 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] hover:scale-105 active:scale-95 transition-all duration-200 shadow-sm cursor-pointer"
             title="Go to Player"
           >
             <ChevronRight className="w-5 h-5" />
