@@ -17,7 +17,7 @@ export const PlayerControls: React.FC = () => {
   const { 
     state, togglePlay, next, previous, seek, 
     setVolume, toggleMute, currentTrack, updateTrackRating,
-    toggleShuffle, setRepeatMode, showLyrics, setShowLyrics, setView
+    toggleShuffle, setRepeatMode, showLyrics, setShowLyrics, setView, view
   } = useAudio();
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {

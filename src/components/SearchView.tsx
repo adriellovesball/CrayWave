@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useAudio } from '../contexts/AudioContext';
 import { searchYouTube } from '../lib/youtube';
 import { Track } from '../types';
-import { Play, Pause, Plus, ListMusic, Music, AlertCircle, HelpCircle } from 'lucide-react';
+import { Play, Pause, Plus, AlertCircle, HelpCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { TrackCard } from './TrackCard';
 
 const CATEGORIES = [
   { id: '1', title: 'Pop', query: 'Pop hits', gradient: 'from-pink-500 to-violet-600', img: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&q=80&w=200' },
@@ -153,83 +154,21 @@ export const SearchView: React.FC = () => {
               </div>
 
               {/* Rows */}
-              {results.map((track, index) => {
-                const isCurrent = currentTrack?.youtubeId === track.youtubeId;
-                const isPlaying = isCurrent && state.status === 'playing';
-
-                return (
-                  <div
-                    key={track.id}
-                    onClick={() => playTrackNow(track)}
-                    className="grid grid-cols-[auto_1fr_1fr_auto] gap-4 px-4 py-3 rounded-lg items-center hover:bg-[var(--bg-tertiary)] group cursor-pointer border border-transparent transition-all duration-150"
-                  >
-                    {/* Index or Play overlay */}
-                    <div className="w-10 flex items-center justify-center font-mono text-sm text-[var(--text-tertiary)]">
-                      {isCurrent ? (
-                        isPlaying ? (
-                          <div className="flex items-end gap-[1.5px] h-3">
-                            {[...Array(3)].map((_, i) => (
-                              <div
-                                key={i}
-                                className="w-[1.5px] bg-[var(--accent)] animate-[bounce_0.6s_infinite] rounded-full"
-                                style={{ animationDelay: `${i * 0.1}s`, height: '10px' }}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <Play className="w-3.5 h-3.5 text-[var(--accent)] fill-current" />
-                        )
-                      ) : (
-                        <span className="group-hover:hidden">{index + 1}</span>
-                      )}
-                      <Play className={cn("w-3.5 h-3.5 text-white fill-current hidden group-hover:block", isCurrent && "text-[var(--accent)]")} />
-                    </div>
-
-                    {/* Artwork & title */}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img 
-                        src={track.coverUrl} 
-                        alt="" 
-                        className="w-10 h-10 object-cover rounded shadow flex-shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className={cn("font-semibold text-sm truncate", isCurrent ? "text-[var(--accent)]" : "text-white")}>
-                          {track.title}
-                        </p>
-                        <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                          {track.artist}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Album / Channel */}
-                    <span className="text-sm text-[var(--text-secondary)] truncate pr-4">
-                      {track.album}
-                    </span>
-
-                    {/* Action buttons */}
-                    <div className="w-20 flex items-center justify-end gap-3 text-[var(--text-secondary)] pr-1">
-                      <button
-                        onClick={(e) => handleQueueTrack(e, track)}
-                        className="p-1 rounded-full hover:bg-[var(--bg-secondary)] hover:text-white transition-colors"
-                        title="Add to queue"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playTrackNow(track);
-                        }}
-                        className="p-1.5 rounded-full bg-white hover:scale-105 text-black flex items-center justify-center transition-transform duration-200"
-                        title="Play song"
-                      >
-                        <Play className="w-3 h-3 fill-current translate-x-[0.5px]" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              {results.map((track, index) => (
+  <TrackCard
+    key={track.id}
+    track={track}
+    index={index}
+    onPlay={(t) => {
+      if (currentTrack?.youtubeId === t.youtubeId) {
+        togglePlay();
+      } else {
+        playTrackNow(t);
+      }
+    }}
+    onAddToQueue={handleQueueTrack}
+  />
+))}
 
             </div>
           )}

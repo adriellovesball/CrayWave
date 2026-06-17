@@ -5,6 +5,7 @@ import { Track } from '../types';
 import { Play, Pause, Youtube, Key, AlertCircle, RefreshCw } from 'lucide-react';
 import { PLAYLIST } from '../data/tracks';
 import { motion } from 'motion/react';
+import { TrackCard } from './TrackCard';
 import { cn } from '../lib/utils';
 
 const CardSkeleton = () => (
@@ -22,12 +23,20 @@ export const HomeView: React.FC = () => {
   const [error, setError] = useState(false);
   const [keyInput, setKeyInput] = useState(youtubeApiKey);
 
+  const handlePlay = (track: Track) => {
+    if (currentTrack?.id === track.id) {
+      togglePlay();
+    } else {
+      playTrackNow(track);
+    }
+  };
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
     if (hour < 18) return 'Good afternoon';
     return 'Good evening';
   };
+
 
   const loadTrending = () => {
     setLoading(true);
@@ -57,62 +66,20 @@ export const HomeView: React.FC = () => {
   const quickTracks = PLAYLIST.slice(0, 6);
 
   return (
-    <div 
-      className="flex-1 h-full overflow-y-auto custom-scrollbar p-6 md:p-8 relative"
-      style={{ backgroundColor: 'var(--bg-secondary)', backgroundImage: 'linear-gradient(to bottom, rgba(29, 185, 84, 0.05), transparent 300px)' }}
-    >
-      
+    <div className="home-container">
       {/* Greetings */}
-      <h1 className="text-3xl font-extrabold tracking-tight text-white mb-6 animate-in fade-in slide-in-from-top-4 duration-300">
-        {getGreeting()}
-      </h1>
+      <h1 className="greeting">{getGreeting()}</h1>
 
-      {/* Quick Access Grid (2x3 on desktop) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-        {quickTracks.map((track) => {
-          const isCurrent = currentTrack?.id === track.id;
-          const isPlaying = isCurrent && state.status === 'playing';
-
-          return (
-            <div
-              key={track.id}
-              onClick={() => playTrackNow(track)}
-              className="bg-[var(--bg-tertiary)]/50 hover:bg-[var(--bg-tertiary)] rounded-md flex items-center overflow-hidden transition-all duration-300 relative group cursor-pointer border border-transparent hover:border-white/5"
-            >
-              <img 
-                src={track.coverUrl} 
-                alt={track.title} 
-                className="w-20 h-20 object-cover flex-shrink-0"
-              />
-              <div className="p-4 pr-16 min-w-0 flex-1">
-                <p className="font-bold text-sm text-white truncate">{track.title}</p>
-                <p className="text-xs text-[var(--text-secondary)] truncate mt-1">{track.artist}</p>
-              </div>
-
-              {/* Hover Play Button */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isCurrent) {
-                    togglePlay();
-                  } else {
-                    playTrackNow(track);
-                  }
-                }}
-                className={cn(
-                  "absolute right-4 w-11 h-11 bg-[var(--accent)] rounded-full flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 text-black hover:scale-105 hover:bg-[var(--accent-hover)]",
-                  isCurrent && "opacity-100 translate-y-0"
-                )}
-              >
-                {isPlaying ? (
-                  <Pause className="w-5 h-5 fill-current" />
-                ) : (
-                  <Play className="w-5 h-5 fill-current translate-x-[1px]" />
-                )}
-              </button>
-            </div>
-          );
-        })}
+      {/* Quick Access Grid */}
+      <div className="quick-grid">
+        {quickTracks.map((track, index) => (
+          <TrackCard
+            key={track.id}
+            track={track}
+            index={index}
+            onPlay={handlePlay}
+          />
+        ))}
       </div>
 
       {/* Trending on YouTube Header */}
