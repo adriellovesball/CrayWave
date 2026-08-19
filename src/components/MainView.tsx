@@ -1,200 +1,378 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAudio } from '../contexts/AudioContext';
-import { Visualizer } from './Visualizer';
-import { Rating } from './Rating';
 import { LyricsView } from './LyricsView';
+import { TOP_ARTISTS, GENRES } from '../data/tracks';
+import { jamendoProvider } from '../services/jamendoProvider';
+import { musicService } from '../services/musicService';
 import { motion, AnimatePresence } from 'motion/react';
-import { Disc, Share2, Heart, MoreHorizontal, FileText, Upload } from 'lucide-react';
+import { Play, Pause, Heart, Plus, Clock, Sparkles } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { Track } from '../types';
+
+function formatDuration(seconds: number) {
+  if (!seconds || isNaN(seconds)) return '3:45';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
 
 export const MainView: React.FC = () => {
-  const { currentTrack, state, addTracks, updateTrackRating, showLyrics, setShowLyrics, setView } = useAudio();
-  const [isOver, setIsOver] = React.useState(false);
+  const { 
+    currentTrack, state, queue, playTrack, togglePlay, 
+    showLyrics, setShowLyrics, setView, toggleLikeTrack, isLiked,
+    history, likedTracks, addToQueue
+  } = useAudio();
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsOver(false);
-    
-    const files = Array.from(e.dataTransfer.files) as File[];
-    const audioFiles = files.filter(f => f.type.startsWith('audio/'));
-    
-    if (audioFiles.length > 0) {
-      const newTracks = audioFiles.map(file => ({
-        id: Math.random().toString(36).substring(2, 11),
-        title: file.name.replace(/\.[^/.]+$/, ""),
-        artist: 'Local File',
-        album: 'Session Upload',
-        coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&q=80&w=400',
-        audioUrl: URL.createObjectURL(file),
-        duration: 0
-      }));
-      addTracks(newTracks);
-    }
+  const [trendingTracks, setTrendingTracks] = useState<Track[]>([]);
+  const [recommendedTracks, setRecommendedTracks] = useState<Track[]>([]);
+  const [selectedGenreTracks, setSelectedGenreTracks] = useState<{ genre: string; tracks: Track[] } | null>(null);
+  const [isLoadingGenre, setIsLoadingGenre] = useState(false);
+
+  // Load live trending & recommendations from Jamendo on mount
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      try {
+        const [trending, recs] = await Promise.all([
+          jamendoProvider.getTrendingTracks(8),
+          musicService.getRecommendations(likedTracks, history),
+        ]);
+        if (isMounted) {
+          if (trending.length > 0) setTrendingTracks(trending);
+          if (recs.length > 0) setRecommendedTracks(recs);
+        }
+      } catch (err) {
+        console.warn('Failed to load discovery tracks:', err);
+      }
+    })();
+
+    return () => { isMounted = false; };
+  }, [likedTracks.length, history.length]);
+
+  const handleGenreClick = async (genreName: string) => {
+    setIsLoadingGenre(true);
+    const cleanName = genreName.replace('\n', ' ');
+    const tracks = await jamendoProvider.getTracksByGenre(cleanName, 8);
+    setSelectedGenreTracks({ genre: cleanName, tracks });
+    setIsLoadingGenre(false);
   };
+
+  const heroTrack = trendingTracks[0] || queue[0] || currentTrack;
+  const isHeroPlaying = currentTrack.id === heroTrack.id && state.status === 'playing';
 
   return (
     <div 
-      className="flex-1 h-full relative overflow-y-auto custom-scrollbar flex flex-col items-center justify-start p-8 md:p-20 transition-colors duration-300"
-      style={{ backgroundColor: 'var(--bg-primary)' }}
-      onDragOver={(e) => { e.preventDefault(); setIsOver(true); }}
-      onDragLeave={() => setIsOver(false)}
-      onDrop={handleDrop}
+      className="flex-1 h-full relative overflow-y-auto custom-scrollbar flex flex-col p-6 xl:p-8 space-y-8 transition-colors duration-300 select-none"
+      style={{ backgroundColor: 'var(--bg-app)' }}
     >
       <AnimatePresence>
         {showLyrics && <LyricsView key="lyrics" onClose={() => setShowLyrics(false)} />}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {isOver && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="absolute inset-4 z-50 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center pointer-events-none transition-colors duration-300"
-            style={{ 
-              borderColor: 'var(--accent)', 
-              backgroundColor: 'rgba(var(--accent-rgb), 0.05)',
-              backdropFilter: 'blur(16px)'
-            }}
-          >
-            <div className="w-20 h-20 rounded-full flex items-center justify-center mb-4 shadow-[0_0_50px_rgba(244,63,94,0.3)]"
-                 style={{ backgroundColor: 'var(--accent)' }}>
-              <Upload className="w-8 h-8 text-white" />
-            </div>
-            <p className="text-xl font-bold tracking-tight uppercase" style={{ color: 'var(--text-primary)' }}>Drop your real songs here</p>
-            <p className="font-mono text-xs uppercase tracking-widest mt-2" style={{ color: 'var(--accent)' }}>MP3 • WAV • AAC</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {/* Dynamic Background Blur */}
-      <AnimatePresence mode="wait">
-        <motion.div 
-          key={currentTrack.id}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 0.2 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.5 }}
-          className="absolute inset-0 z-0 pointer-events-none"
-        >
+      {/* 1. Hero Feature Banner: Trending New Hits */}
+      <section className="relative w-full rounded-3xl overflow-hidden bg-gradient-to-r from-[#121419] via-[#151821] to-[#0c0d11] border border-[#1e222d] min-h-[220px] lg:min-h-[240px] flex items-center p-7 lg:p-9 shadow-lg group">
+        <div className="relative z-10 max-w-md">
+          <p className="text-[11px] font-semibold text-[#8e95a5] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#587bf8]" />
+            <span>Trending New Hits</span>
+          </p>
+          <h1 className="text-3xl lg:text-4xl font-extrabold text-white tracking-tight mb-2 truncate">
+            {heroTrack.title}
+          </h1>
+          <p className="text-xs text-[#8e95a5] font-medium mb-6">
+            <span 
+              onClick={() => setView('artist', { artistName: heroTrack.artist })} 
+              className="text-white hover:text-[#587bf8] cursor-pointer transition-colors font-semibold mr-2"
+            >
+              {heroTrack.artist}
+            </span>
+            <span className="text-[#525968]">•</span>
+            <span className="ml-2 font-mono text-[11px] text-[#8e95a5]">{heroTrack.plays || '100k+ Plays'}</span>
+          </p>
+
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => {
+                if (currentTrack.id === heroTrack.id) togglePlay();
+                else playTrack(heroTrack, trendingTracks.length > 0 ? trendingTracks : queue);
+              }}
+              className="bg-[#587bf8] hover:bg-[#4a6ee8] text-white px-6 py-2.5 rounded-full text-xs font-semibold flex items-center gap-2 shadow-md shadow-[#587bf8]/20 transition-all hover:scale-105 active:scale-95"
+            >
+              {isHeroPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+              <span>Listen Now</span>
+            </button>
+            <button 
+              onClick={() => toggleLikeTrack(heroTrack)}
+              className={cn(
+                "w-9 h-9 rounded-full border border-[#272b38] bg-[#161821]/80 backdrop-blur-md flex items-center justify-center transition-all hover:scale-105 active:scale-95",
+                isLiked(heroTrack.id) ? "text-[#587bf8] border-[#587bf8]" : "text-[#8e95a5] hover:text-white"
+              )}
+            >
+              <Heart className={cn("w-4 h-4", isLiked(heroTrack.id) ? "fill-current" : "")} />
+            </button>
+          </div>
+        </div>
+
+        {/* Hero Background Artist Image Blend */}
+        <div className="absolute right-0 top-0 bottom-0 w-1/2 lg:w-3/5 overflow-hidden pointer-events-none">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#121419] via-[#121419]/40 to-transparent z-10" />
           <img 
-            src={currentTrack.coverUrl} 
-            className="w-full h-full object-cover scale-150 blur-[120px]" 
-            alt="" 
+            src={heroTrack.coverUrl} 
+            alt={heroTrack.artist} 
+            className="w-full h-full object-cover object-center scale-105 group-hover:scale-110 transition-transform duration-1000 opacity-80"
           />
-        </motion.div>
-      </AnimatePresence>
+        </div>
+      </section>
 
-      <div className="relative z-10 w-full max-w-4xl flex flex-col items-center py-12">
-        {/* Main Artwork and Visualizer Container */}
-        <div className="relative w-full flex flex-col items-center gap-12">
-          
-          <motion.div 
-             key={currentTrack.id}
-             initial={{ scale: 0.9, opacity: 0, y: 20 }}
-             animate={{ scale: 1, opacity: 1, y: 0 }}
-             transition={{ duration: 0.8, ease: "easeOut" }}
-             className="relative group"
-          >
-            <div className="absolute -inset-1 bg-gradient-to-r from-rose-500/20 to-indigo-500/20 blur opacity-75 group-hover:opacity-100 transition duration-1000 group-hover:duration-200" />
-            
-            {/* Spinning disc effect when playing */}
-            {state.status === 'playing' && (
-              <motion.div 
-                animate={{ rotate: 360 }}
-                transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-                className="absolute -right-20 top-1/2 -translate-y-1/2 w-80 h-80 bg-black rounded-full border-[10px] border-[#222] shadow-2xl opacity-40 z-[-1]"
+      {/* 2. Recently Played Section (if user has history) */}
+      {history.length > 0 && (
+        <section className="w-full">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="text-sm font-bold text-white tracking-wide flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#587bf8]" />
+              <span>Recently Played</span>
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            {history.slice(0, 6).map((track) => (
+              <div
+                key={track.id}
+                onClick={() => playTrack(track, history)}
+                className="bg-[#14161d] hover:bg-[#191c26] border border-[#1e222d] hover:border-[#272b38] rounded-xl p-3 cursor-pointer transition-all duration-200 group"
               >
-                <div className="absolute inset-0 flex items-center justify-center">
-                   <div className="w-1/3 h-1/3 border-2 border-white/10 rounded-full" />
+                <div className="w-full aspect-square rounded-lg overflow-hidden mb-2.5 border border-white/10 shadow-md relative">
+                  <img src={track.coverUrl} alt={track.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  {currentTrack.id === track.id && state.status === 'playing' && (
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                      <Pause className="w-4 h-4 text-white fill-current" />
+                    </div>
+                  )}
                 </div>
-              </motion.div>
-            )}
+                <h4 className="text-xs font-semibold text-white truncate w-full group-hover:text-[#587bf8] transition-colors">
+                  {track.title}
+                </h4>
+                <p className="text-[10px] text-[#8e95a5] truncate mt-0.5 w-full">
+                  {track.artist}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-            <div className="w-[400px] h-[400px] rounded-2xl overflow-hidden shadow-2xl relative border"
-                 style={{ borderColor: 'var(--border-color)' }}>
-              <img 
-                src={currentTrack.coverUrl} 
-                className="w-full h-full object-cover" 
-                alt={currentTrack.title} 
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            </div>
+      {/* 3. Recommended For You Section */}
+      {recommendedTracks.length > 0 && (
+        <section className="w-full">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="text-sm font-bold text-white tracking-wide">Recommended For You</h2>
+          </div>
 
-            {/* Floating badges/buttons */}
-            <div className="absolute -left-16 top-1/4 flex flex-col gap-4">
-              <button 
-                onClick={() => setShowLyrics(true)}
-                className={cn(
-                  "w-12 h-12 backdrop-blur-xl border rounded-full flex items-center justify-center transition-all shadow-lg",
-                  showLyrics ? "bg-rose-500/10 border-rose-500/30 text-rose-500" : "bg-white/5 border-white/10 text-white/60 hover:text-white"
-                )}
-                style={!showLyrics ? { backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' } : {}}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            {recommendedTracks.slice(0, 6).map((track) => (
+              <div
+                key={track.id}
+                onClick={() => playTrack(track, recommendedTracks)}
+                className="bg-[#14161d] hover:bg-[#191c26] border border-[#1e222d] hover:border-[#272b38] rounded-xl p-3 cursor-pointer transition-all duration-200 group"
               >
-                <FileText className="w-5 h-5" />
+                <div className="w-full aspect-square rounded-lg overflow-hidden mb-2.5 border border-white/10 shadow-md relative">
+                  <img src={track.coverUrl} alt={track.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  {currentTrack.id === track.id && state.status === 'playing' && (
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                      <Pause className="w-4 h-4 text-white fill-current" />
+                    </div>
+                  )}
+                </div>
+                <h4 className="text-xs font-semibold text-white truncate w-full group-hover:text-[#587bf8] transition-colors">
+                  {track.title}
+                </h4>
+                <p className="text-[10px] text-[#8e95a5] truncate mt-0.5 w-full">
+                  {track.artist}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4. Top Artists Section */}
+      <section className="w-full">
+        <div className="flex items-center justify-between mb-3.5">
+          <h2 className="text-sm font-bold text-white tracking-wide">Top Artists</h2>
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+          {TOP_ARTISTS.map((artist) => (
+            <div
+              key={artist.id}
+              onClick={() => setView('artist', { artistName: artist.name })}
+              className="bg-[#14161d] hover:bg-[#191c26] border border-[#1e222d] hover:border-[#272b38] rounded-xl p-3 flex flex-col items-center text-center cursor-pointer transition-all duration-200 group"
+            >
+              <div className="w-14 h-14 rounded-full overflow-hidden mb-2.5 border border-white/10 group-hover:border-[#587bf8] transition-colors relative shadow-md">
+                <img 
+                  src={artist.avatarUrl} 
+                  alt={artist.name} 
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+                />
+              </div>
+              <h4 className="text-xs font-semibold text-white truncate w-full group-hover:text-[#587bf8] transition-colors">
+                {artist.name}
+              </h4>
+              <p className="text-[10px] text-[#525968] font-mono mt-0.5 truncate w-full">
+                {artist.plays}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Lower Section: Genres (Left) & Top Charts (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Genres Grid */}
+        <section className="lg:col-span-5 bg-[#14161d] border border-[#1e222d] rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-white tracking-wide">Genres</h3>
+            {selectedGenreTracks && (
+              <button 
+                onClick={() => setSelectedGenreTracks(null)} 
+                className="text-[10px] text-[#587bf8] hover:underline"
+              >
+                Clear filter
               </button>
-              {[Heart, Share2, MoreHorizontal].map((Icon, idx) => (
-                <button 
-                  key={idx}
-                  className="w-12 h-12 backdrop-blur-xl border rounded-full flex items-center justify-center transition-all shadow-lg"
-                  style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {GENRES.map((genre) => (
+              <div
+                key={genre.id}
+                onClick={() => handleGenreClick(genre.title)}
+                className={cn(
+                  "rounded-xl p-3.5 border transition-all cursor-pointer font-bold text-xs whitespace-pre-line flex flex-col justify-end min-h-[70px] shadow-sm hover:scale-[1.02] active:scale-[0.98]",
+                  genre.bgColor
+                )}
+              >
+                <span>{genre.title}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Genre tracks drawer when a genre is clicked */}
+          {selectedGenreTracks && (
+            <div className="mt-4 pt-4 border-t border-[#1e222d] space-y-1.5">
+              <h4 className="text-xs font-bold text-white mb-2">
+                Top {selectedGenreTracks.genre} Tracks
+              </h4>
+              {selectedGenreTracks.tracks.map((t) => (
+                <div
+                  key={t.id}
+                  onClick={() => playTrack(t, selectedGenreTracks.tracks)}
+                  className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-white/5 cursor-pointer text-xs"
                 >
-                  <Icon className="w-5 h-5" />
-                </button>
+                  <img src={t.coverUrl} className="w-7 h-7 rounded object-cover" alt="" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-white truncate">{t.title}</p>
+                    <p className="text-[10px] text-[#8e95a5] truncate">{t.artist}</p>
+                  </div>
+                  <Play className="w-3 h-3 text-[#587bf8]" />
+                </div>
               ))}
             </div>
-          </motion.div>
+          )}
+        </section>
 
-          <div className="w-full flex flex-col items-center text-center">
-            <motion.h2 
-              key={`title-${currentTrack.id}`}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              className="text-6xl font-bold tracking-tighter mb-4"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {currentTrack.title}
-            </motion.h2>
-            <motion.p 
-              key={`artist-${currentTrack.id}`}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.1 }}
-              className="font-medium mb-6"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <span 
-                onClick={() => setView('artist', currentTrack.artist)}
-                className="hover:text-[var(--accent)] cursor-pointer transition-colors"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {currentTrack.artist}
-              </span> • {currentTrack.album}
-            </motion.p>
-            
-            <Rating 
-              value={currentTrack.rating} 
-              onChange={(r) => updateTrackRating(currentTrack.id, r)}
-              className="mb-8"
-            />
+        {/* Top Charts Table */}
+        <section className="lg:col-span-7 bg-[#14161d] border border-[#1e222d] rounded-2xl p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-white tracking-wide">Top Charts</h3>
           </div>
 
-          <div className="w-full max-w-2xl px-10">
-            <Visualizer />
-          </div>
-        </div>
+          <div className="space-y-1.5">
+            {(trendingTracks.length > 0 ? trendingTracks.slice(0, 6) : queue.slice(0, 6)).map((track, idx) => {
+              const isCurrent = currentTrack.id === track.id;
+              const isPlaying = isCurrent && state.status === 'playing';
+              const rank = (idx + 1).toString().padStart(2, '0');
 
-        {/* Keyboard hints */}
-        <div className="absolute bottom-[-100px] flex items-center gap-10 opacity-20 hover:opacity-100 transition-opacity duration-300">
-           <div className="flex items-center gap-2">
-             <kbd className="px-2 py-1 bg-white/10 rounded-md text-[10px] font-mono border border-white/10">SPACE</kbd>
-             <span className="text-[10px] font-mono tracking-wider">PLAY/PAUSE</span>
-           </div>
-           <div className="flex items-center gap-2">
-             <kbd className="px-2 py-1 bg-white/10 rounded-md text-[10px] font-mono border border-white/10">← / →</kbd>
-             <span className="text-[10px] font-mono tracking-wider">SEEK</span>
-           </div>
-        </div>
+              return (
+                <div
+                  key={track.id}
+                  onClick={() => playTrack(track, trendingTracks.length > 0 ? trendingTracks : queue)}
+                  className={cn(
+                    "flex items-center gap-3.5 px-3 py-2 rounded-xl transition-all group cursor-pointer border border-transparent",
+                    isCurrent 
+                      ? "bg-[#191c26] border-[#272b38]" 
+                      : "hover:bg-[#181b24] hover:border-[#1e222d]"
+                  )}
+                >
+                  {/* Rank Number */}
+                  <span className="text-[11px] font-mono text-[#525968] w-5 text-center shrink-0">
+                    {rank}
+                  </span>
+
+                  {/* Compact Cover Thumbnail */}
+                  <div className="relative w-9 h-9 rounded-lg overflow-hidden shrink-0 border border-white/5">
+                    <img 
+                      src={track.coverUrl} 
+                      alt={track.title} 
+                      className="w-full h-full object-cover" 
+                    />
+                    {isCurrent && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                        {isPlaying ? (
+                          <Pause className="w-3 h-3 text-white fill-current" />
+                        ) : (
+                          <Play className="w-3 h-3 text-white fill-current" />
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Title & Artist */}
+                  <div className="flex-1 min-w-0">
+                    <h5 className={cn(
+                      "text-xs font-semibold truncate transition-colors",
+                      isCurrent ? "text-[#587bf8]" : "text-white group-hover:text-[#587bf8]"
+                    )}>
+                      {track.title}
+                    </h5>
+                    <p className="text-[10px] text-[#8e95a5] truncate">
+                      {track.artist}
+                    </p>
+                  </div>
+
+                  {/* Duration */}
+                  <span className="text-[11px] font-mono text-[#525968] shrink-0">
+                    {formatDuration(track.duration)}
+                  </span>
+
+                  {/* Action Icons */}
+                  <div className="flex items-center gap-1 shrink-0 opacity-40 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); toggleLikeTrack(track); }}
+                      className={cn(
+                        "p-1 rounded hover:text-white transition-colors",
+                        isLiked(track.id) ? "text-[#587bf8] opacity-100" : "text-[#8e95a5]"
+                      )}
+                      title="Like"
+                    >
+                      <Heart className={cn("w-3.5 h-3.5", isLiked(track.id) ? "fill-current" : "")} />
+                    </button>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); addToQueue(track); }}
+                      className="p-1 text-[#8e95a5] hover:text-white transition-colors"
+                      title="Add to queue"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </div>
   );
 };
+
+
